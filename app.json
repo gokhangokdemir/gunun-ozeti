@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Günün Özeti",
+    "slug": "gunun-ozeti",
+    "scheme": "gununozeti",
+    "owner": "roartech",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0C10",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0C10"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.hogg.gununozeti"
+    },
+    "android": {
+      "package": "com.hogg.gununozeti",
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0C10",
+        "foregroundImage": "./assets/splash-icon.png"
+      }
+    },
+    "plugins": ["expo-font", "expo-router", "expo-web-browser"],
+    "experiments": { "typedRoutes": false },
+    "runtimeVersion": "exposdk:58.0.0"
+  }
+}

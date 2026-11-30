@@ -1,0 +1,14 @@
+# Her güncellemede Expo Go'da açılabilen deneme sürümünü yayınlar.
+name: Expo Go deneme sürümü
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deneme:
+    name: Deneme sürümünü yayınla
+    type: update
+    params:
+      branch: deneme
+      message: Günün Özeti deneme sürümü
