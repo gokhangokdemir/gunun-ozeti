@@ -29,6 +29,18 @@ function benzerlik(a: Set<string>, b: Set<string>): { oran: number; ortak: numbe
   return { oran: birlesim ? ortak / birlesim : 0, ortak };
 }
 
+/** Özel isimler (büyük harfle başlayan kelimeler): yer, kişi, kurum. */
+export function ozelIsimler(baslik: string): Set<string> {
+  const k = baslik.match(/(?:^|\s)[A-ZÇĞİÖŞÜ][\p{L}]+/gu) ?? [];
+  return new Set(k.map((w) => w.trim().toLocaleLowerCase('tr-TR').slice(0, 6)).filter((w) => !DURAK.has(w)));
+}
+
+function ayniOzneMi(a: Set<string>, b: Set<string>): boolean {
+  if (!a.size || !b.size) return true;
+  for (const w of a) if (b.has(w)) return true;
+  return false;
+}
+
 export type Kume = {
   haberler: HamHaber[];
   kelime: Set<string>;
@@ -41,13 +53,15 @@ export function kumele(haberler: HamHaber[]): Kume[] {
   for (const h of sirali) {
     const k = kelimeler(h.baslik + ' ' + h.aciklama.slice(0, 120));
     const kb = kelimeler(h.baslik);
+    const oi = ozelIsimler(h.baslik);
     let enIyi: Kume | undefined;
     let enIyiOran = 0;
     for (const c of kumeler) {
+      if (!ayniOzneMi(oi, ozelIsimler(c.haberler[0].baslik))) continue;
       const { oran, ortak } = benzerlik(kb, kelimeler(c.haberler[0].baslik));
       const genis = benzerlik(k, c.kelime);
       const skor = Math.max(oran, genis.oran * 0.9);
-      if ((oran >= 0.3 || (ortak >= 3 && genis.oran >= 0.2)) && skor > enIyiOran) {
+      if (((oran >= 0.34 && ortak >= 2) || (ortak >= 3 && genis.oran >= 0.25)) && skor > enIyiOran) {
         enIyi = c;
         enIyiOran = skor;
       }

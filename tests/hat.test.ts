@@ -59,3 +59,9 @@ test('bir haber iki kategoride tekrar etmez', () => {
 test('düz metin varlıkları çözer', () => {
   assert.equal(duzMetin('&lt;b&gt;Selam&lt;/b&gt; d&#252;nya'), 'Selam dünya');
 });
+
+test('benzer kalıplı ama farklı olaylar birleşmez', () => {
+  const x = (t: string, l: string) => `<item><title>${t}</title><link>${l}</link><pubDate>${simdi}</pubDate></item>`;
+  const xml = `<rss>${x("Meksika'da 6,8 büyüklüğünde deprem", 'https://a/1')}${x("Alaska'da 7,5 büyüklüğünde deprem", 'https://a/2')}</rss>`;
+  assert.equal(kumele(rssCoz(xml, 'A')).length, 2);
+});

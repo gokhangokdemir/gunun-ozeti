@@ -72,8 +72,9 @@ async function akisOku(a: Akis): Promise<HamHaber[]> {
 
 /** Yapay zekâ yoksa: kaynağın kendi açıklamasından ilk bir-iki cümle. */
 export function yedekOzet(k: Kume): { baslik: string; ozet: string } {
-  const enIyi = [...k.haberler].sort((a, b) => b.aciklama.length - a.aciklama.length)[0];
-  const baslik = k.haberler[0].baslik.replace(/\s*[-|–]\s*(son dakika|video|foto).*$/i, '').trim();
+  // Başlık ve özet aynı haberden gelsin: önce açıklaması dolu ilk haber
+  const enIyi = k.haberler.find((h) => h.aciklama.length > 40 && h.aciklama !== h.baslik) ?? k.haberler[0];
+  const baslik = enIyi.baslik.replace(/\s*[-|–]\s*(son dakika|video|foto).*$/i, '').trim();
   let metin = enIyi.aciklama && enIyi.aciklama !== enIyi.baslik ? enIyi.aciklama : '';
   const cumleler = metin.match(/[^.!?…]+[.!?…]+/g) ?? (metin ? [metin] : []);
   let ozet = '';
