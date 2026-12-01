@@ -1,0 +1,52 @@
+# Günün özetinden Türkçe seslendirmeli dikey Short üretir ve "shorts" dalına koyar.
+# Şimdilik elle: Actions > Günün Short'u > Run workflow.
+name: Günün Short'u
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Araçları kur
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q piper-tts pillow numpy
+
+      - name: Türkçe sesi indir
+        run: |
+          mkdir -p ses && cd ses
+          for v in fahrettin dfki; do
+            base="https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/$v/medium/tr_TR-$v-medium"
+            if curl -fsSL "$base.onnx" -o tr.onnx && curl -fsSL "$base.onnx.json" -o tr.onnx.json; then echo "Ses: $v"; break; fi
+          done
+
+      - name: Güncel özeti al
+        run: git fetch --depth 1 origin veri && git show FETCH_HEAD:ozet.json > ozet.json
+
+      - name: Videoyu üret
+        run: |
+          mkdir -p cikti
+          python shorts/uret.py ozet.json cikti/gunun-ozeti.mp4 ses/tr.onnx
+          cp ozet.json cikti/
+
+      - name: Yayınla
+        working-directory: cikti
+        run: |
+          git init -q -b shorts
+          git config user.name "gunun-ozeti-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Short $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shorts
