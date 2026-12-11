@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { OZET_ADRESI, YENILEME_DK } from '../config';
+import { OZET_ADRESI, OZET_SUNUCU, YENILEME_DK } from '../config';
 import type { Ozet } from './tipler';
 
 export type OzetDurumu =
@@ -19,13 +19,26 @@ export function useOzet() {
     if (!elde.current) setDurum({ tur: 'yukleniyor' });
     try {
       // Önbelleği 5 dakikada bir aşmak için küçük bir ek
-      const r = await fetch(`${OZET_ADRESI}?v=${Math.floor(Date.now() / 300_000)}`);
-      if (r.status === 404) {
-        if (!elde.current) setDurum({ tur: 'bekliyor' });
-        return;
+      // önce sunucu (yarım saatte bir yenilenir), olmazsa GitHub'daki kopya
+      let ozet: Ozet | null = null;
+      try {
+        const s = await fetch(OZET_SUNUCU);
+        if (s.ok) {
+          const o = (await s.json()) as Ozet;
+          if (o?.haberler?.length) ozet = o;
+        }
+      } catch {
+        /* yedeğe geç */
       }
-      if (!r.ok) throw new Error(String(r.status));
-      const ozet = (await r.json()) as Ozet;
+      if (!ozet) {
+        const r = await fetch(`${OZET_ADRESI}?v=${Math.floor(Date.now() / 300_000)}`);
+        if (r.status === 404) {
+          if (!elde.current) setDurum({ tur: 'bekliyor' });
+          return;
+        }
+        if (!r.ok) throw new Error(String(r.status));
+        ozet = (await r.json()) as Ozet;
+      }
       if (elde.current?.guncelleme === ozet.guncelleme) return;
       elde.current = ozet;
       setDurum({ tur: 'hazir', ozet });
