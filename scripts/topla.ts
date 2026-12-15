@@ -117,12 +117,13 @@ ${JSON.stringify(girdi)}`;
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': anahtar, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: 'user', content: istem }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: 8000, messages: [{ role: 'user', content: istem }] }),
         signal: AbortSignal.timeout(90_000),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
-      const j = (await r.json()) as { content: { type: string; text?: string }[] };
+      const j = (await r.json()) as { content: { type: string; text?: string }[]; stop_reason?: string };
       metin = j.content.map((c) => c.text ?? '').join('');
+      console.log(`Model yanıtı: ${j.stop_reason} · ${metin.length} karakter · ${metin.slice(0, 80).replace(/\s+/g, ' ')}`);
     } else {
       metin = await githubModeli(ghJeton!, istem);
     }
