@@ -151,7 +151,15 @@ async function githubModeli(jeton: string, istem: string): Promise<string> {
         console.log(son);
         continue;
       }
-      const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+      const ham = await r.text();
+      let j: { choices?: { message?: { content?: string } }[] };
+      try {
+        j = JSON.parse(ham) as typeof j;
+      } catch {
+        son = `${model}: JSON değil (${r.status} ${r.url}): ${ham.slice(0, 160)}`;
+        console.log(son);
+        continue;
+      }
       const t = j.choices?.[0]?.message?.content ?? '';
       if (t.includes('[')) {
         console.log(`GitHub modeli: ${model}`);
