@@ -53,6 +53,27 @@ const KOTA: Record<KategoriKimligi, number> = { gundem: 4, ekonomi: 3, dunya: 3,
 const SON_SAAT = 24;
 const MODEL = 'claude-haiku-5-5';
 
+/**
+ * Akışı doğru karakter kümesiyle çözer. Bazı Türk siteleri UTF-8 değil Windows-1254 / ISO-8859-9 gönderiyor;
+ * hepsini UTF-8 sanınca "ı, ş, ğ" bozuk karakter (�) oluyordu. Sıra: sunucunun söylediği, XML'in kendi
+ * bildirdiği, olmazsa UTF-8; UTF-8 bozuk çıkarsa Türkçe kodlama.
+ */
+export function metneCevir(veri: Uint8Array, contentType: string | null): string {
+  const bas = new TextDecoder('latin1').decode(veri.subarray(0, 300));
+  const ad = (/charset=["']?([\w-]+)/i.exec(contentType ?? '')?.[1] ?? /encoding=["']([\w-]+)["']/i.exec(bas)?.[1] ?? 'utf-8').toLowerCase();
+  const coz = (k: string) => {
+    try {
+      return new TextDecoder(k).decode(veri);
+    } catch {
+      return null;
+    }
+  };
+  const ilk = coz(ad) ?? coz('utf-8') ?? '';
+  if (!ilk.includes('\uFFFD')) return ilk;
+  const tr = coz('windows-1254');
+  return tr && !tr.includes('\uFFFD') ? tr : ilk;
+}
+
 async function akisOku(a: Akis): Promise<HamHaber[]> {
   try {
     const r = await fetch(a.url, {
@@ -60,7 +81,7 @@ async function akisOku(a: Akis): Promise<HamHaber[]> {
       signal: AbortSignal.timeout(15_000),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const xml = await r.text();
+    const xml = metneCevir(new Uint8Array(await r.arrayBuffer()), r.headers.get('content-type'));
     const haberler = rssCoz(xml, a.kaynak);
     console.log(`  ✓ ${a.kaynak.padEnd(12)} ${String(haberler.length).padStart(3)} haber  ${a.url}`);
     return haberler;
@@ -211,6 +232,8 @@ async function ana() {
   const secilenler = sec(kategoriKumeleri);
   const yz = await yapayZekaOzet(secilenler);
 
+  // son güvenlik: yine de bozuk karakterli metin kalırsa o haber gösterilmez
+  const temiz = (h: OzetHaber) => !`${h.baslik}${h.ozet}`.includes('\uFFFD');
   const haberler: OzetHaber[] = secilenler.map(({ id, kategori, kume }) => {
     const yedek = yedekOzet(kume);
     const y = yz.get(id);
@@ -227,7 +250,7 @@ async function ana() {
     };
   });
 
-  const ozet: Ozet = { guncelleme: new Date().toISOString(), haberler };
+  const ozet: Ozet = { guncelleme: new Date().toISOString(), haberler: haberler.filter(temiz) };
   mkdirSync(dirname(cikti), { recursive: true });
   let eski = '';
   try { eski = readFileSync(cikti, 'utf8'); } catch {}
