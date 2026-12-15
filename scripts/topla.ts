@@ -148,6 +148,7 @@ async function githubModeli(jeton: string, istem: string): Promise<string> {
       });
       if (!r.ok) {
         son = `${model}: HTTP ${r.status} ${(await r.text()).slice(0, 160)}`;
+        console.log(son);
         continue;
       }
       const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
@@ -156,7 +157,8 @@ async function githubModeli(jeton: string, istem: string): Promise<string> {
         console.log(`GitHub modeli: ${model}`);
         return t;
       }
-      son = `${model}: boş yanıt`;
+      son = `${model}: yanıt dizi değil: ${t.slice(0, 120)}`;
+      console.log(son);
     } catch (e) {
       son = `${model}: ${(e as Error).message}`;
     }
