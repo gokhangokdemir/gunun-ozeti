@@ -1,6 +1,6 @@
 # Günün özetini her saat kendiliğinden hazırlar ve "veri" dalına koyar.
 # Uygulama özeti oradan okur. Elle çalıştırmak için: Actions > Günün özeti > Run workflow.
-# Yapay zekâ özetleri için: Settings > Secrets > Actions > ANTHROPIC_API_KEY (isteğe bağlı).
+# Yapay zekâ özetleri: varsayılan GitHub'ın ücretsiz modelleri (ek anahtar yok); ANTHROPIC_API_KEY eklenirse o kullanılır.
 name: Günün özeti
 
 on:
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  models: read
 
 concurrency:
   group: ozet
@@ -34,6 +35,8 @@ jobs:
       - name: Haberleri topla ve özetle
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # anahtar yoksa GitHub'ın ücretsiz modelleri bu jetonla kullanılır
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/topla.ts cikti/ozet.json
 
       - name: Yayınla

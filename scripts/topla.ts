@@ -92,9 +92,11 @@ type YzSonuc = { id: string; baslik: string; ozet: string };
 
 async function yapayZekaOzet(secilenler: { id: string; kume: Kume }[]): Promise<Map<string, YzSonuc>> {
   const anahtar = process.env.ANTHROPIC_API_KEY;
+  // Anahtar yoksa: GitHub'ın kendi ücretsiz modelleri (Actions'ın kendi jetonuyla; ek hesap, anahtar ya da ödeme yok)
+  const ghJeton = process.env.GITHUB_TOKEN;
   const sonuc = new Map<string, YzSonuc>();
-  if (!anahtar) {
-    console.log('ANTHROPIC_API_KEY yok: kaynakların kısa açıklamaları kullanılacak.');
+  if (!anahtar && !ghJeton) {
+    console.log('Yapay zekâ yok: kaynakların kısa açıklamaları kullanılacak.');
     return sonuc;
   }
   const girdi = secilenler.map(({ id, kume }) => ({
@@ -110,15 +112,20 @@ Sadece JSON dizi döndür: [{"id":"...","baslik":"...","ozet":"..."}]
 Olaylar:
 ${JSON.stringify(girdi)}`;
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': anahtar, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: 'user', content: istem }] }),
-      signal: AbortSignal.timeout(90_000),
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
-    const j = (await r.json()) as { content: { type: string; text?: string }[] };
-    const metin = j.content.map((c) => c.text ?? '').join('');
+    let metin = '';
+    if (anahtar) {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': anahtar, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: 'user', content: istem }] }),
+        signal: AbortSignal.timeout(90_000),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+      const j = (await r.json()) as { content: { type: string; text?: string }[] };
+      metin = j.content.map((c) => c.text ?? '').join('');
+    } else {
+      metin = await githubModeli(ghJeton!, istem);
+    }
     const dizi = JSON.parse(metin.slice(metin.indexOf('['), metin.lastIndexOf(']') + 1)) as YzSonuc[];
     for (const s of dizi) if (s.id && s.baslik && s.ozet) sonuc.set(s.id, s);
     console.log(`Yapay zekâ ${sonuc.size} özet yazdı.`);
@@ -126,6 +133,35 @@ ${JSON.stringify(girdi)}`;
     console.log(`Yapay zekâ özeti alınamadı, yedek özet kullanılacak: ${(e as Error).message}`);
   }
   return sonuc;
+}
+
+/** GitHub Models (ücretsiz katman): sırayla dener, ilk yanıt veren model kullanılır. */
+async function githubModeli(jeton: string, istem: string): Promise<string> {
+  let son = '';
+  for (const model of ['openai/gpt-4.1-mini', 'openai/gpt-4o-mini', 'meta/llama-3.3-70b-instruct']) {
+    try {
+      const r = await fetch('https://models.github.ai/inference/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${jeton}`, accept: 'application/vnd.github+json' },
+        body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.3, messages: [{ role: 'user', content: istem }] }),
+        signal: AbortSignal.timeout(90_000),
+      });
+      if (!r.ok) {
+        son = `${model}: HTTP ${r.status} ${(await r.text()).slice(0, 160)}`;
+        continue;
+      }
+      const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+      const t = j.choices?.[0]?.message?.content ?? '';
+      if (t.includes('[')) {
+        console.log(`GitHub modeli: ${model}`);
+        return t;
+      }
+      son = `${model}: boş yanıt`;
+    } catch (e) {
+      son = `${model}: ${(e as Error).message}`;
+    }
+  }
+  throw new Error(son || 'GitHub modeli yanıt vermedi');
 }
 
 export function sec(kategoriKumeleri: Record<KategoriKimligi, Kume[]>): { id: string; kategori: KategoriKimligi; kume: Kume }[] {
